@@ -1,1 +1,30 @@
+name: Build LUNA OS PC ISO
 
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installa strumenti ISO
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib nasm grub-pc-bin grub-common xorriso mtools
+
+      - name: Compila LUNA OS e crea ISO
+        run: |
+          gcc -m32 -c boot.s -o boot.o
+          gcc -m32 -ffreestanding -O2 -Wall -Wextra -c kernel.c -o kernel.o
+          ld -m elf_i386 -T linker.ld -nostdlib boot.o kernel.o -o lunaos.bin
+          mkdir -p isodir/boot/grub
+          cp lunaos.bin isodir/boot/lunaos.bin
+          printf 'set timeout=2\nset default=0\nmenuentry "LUNA OS PC Graphic Edition v1.0" {\n  multiboot /boot/lunaos.bin\n  boot\n}\n' > isodir/boot/grub/grub.cfg
+          grub-mkrescue -o LUNA_OS_PC.iso isodir
+
+      - name: Carica LUNA_OS_PC.iso
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUNA_OS_PC_ISO
+          path: LUNA_OS_PC.iso
